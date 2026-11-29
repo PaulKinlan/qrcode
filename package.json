@@ -19,9 +19,9 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
-    "terser": "^5.51.2",
-    "vite": "^7.3.7",
-    "wrangler": "^4.158.0"
+    "terser": "^5.51.4",
+    "vite": "^8.4.0",
+    "wrangler": "^4.168.0"
   },
   "dependencies": {
     "@undecaf/zbar-wasm": "0.11.0",

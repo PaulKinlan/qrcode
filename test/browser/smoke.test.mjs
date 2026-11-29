@@ -374,6 +374,10 @@ test(
           '--disable-dev-shm-usage',
           // Never let a headless run play sound on the host (fleet rule for every Chromium launch).
           '--mute-audio',
+          // Never touch the macOS login keychain: without these Chrome (for Testing) prompts the
+          // user for their keychain password on every headless run.
+          '--use-mock-keychain',
+          '--password-store=basic',
           // Force the WASM branch even on platforms where native QR detection is available.
           '--disable-blink-features=BarcodeDetector',
           'about:blank',

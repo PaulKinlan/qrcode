@@ -49,3 +49,86 @@
   font-size: x-small;
   color: var(--wsk-grey-800);
 }
+
+/* Results without a URL (Wi-Fi, contact, plain text) hide Open/Share/Copy with the hidden
+   attribute; .wsk-button's display:block would otherwise override the UA [hidden] rule. */
+.QRCodeSuccessDialog .wsk-button[hidden] {
+  display: none;
+}
+
+/* Smart result card: structured fields with per-field Copy (QRResultCard.js). */
+.QRCodeSuccessDialog .QRCodeSuccessDialog-details {
+  padding: 0 16px 8px;
+  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-details[hidden] {
+  display: none;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-notice {
+  margin: 0 0 8px;
+  color: #b71c1c;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-fields {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-field {
+  display: grid;
+  grid-template-columns: minmax(6em, max-content) 1fr;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-field dt {
+  color: var(--wsk-grey-800);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-field dd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  margin: 0;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-fieldValue {
+  min-width: 0;
+  color: var(--wsk-grey-900);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-fieldCopy {
+  flex: none;
+  color: var(--wsk-indigo-900);
+}
+
+/* Narrow screens: stack the label above the value so long SSIDs/emails keep room. */
+@media (max-width: 420px) {
+  .QRCodeSuccessDialog .QRCodeSuccessDialog-field {
+    grid-template-columns: 1fr;
+  }
+}
+
+.QRCodeSuccessDialog .QRCodeSuccessDialog-data.is-summary {
+  height: auto;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}

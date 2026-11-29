@@ -92,10 +92,13 @@ const reportFailure = (err) => {
  * @param {CanvasRenderingContext2D} context - Canvas context with the frame to scan
  * @param {(error: Error) => void} [onFailure] - Called when decoding itself fails (worker
  *   failure, decode timeout or unreadable frame). Not called for an ordinary miss.
+ * @param {{timeoutMs?: number}} [options] - A still image (file, drop, paste) is one larger
+ *   decode rather than a stream of small frames, so it may ask for a longer - still bounded -
+ *   timeout. Camera frames keep DECODE_TIMEOUT_MS.
  * @returns {Promise<string|undefined>} Decoded payload, or undefined when no QR is found or
  *   decoding failed (onFailure distinguishes the two).
  */
-export const decode = async function (context, onFailure) {
+export const decode = async function (context, onFailure, { timeoutMs = DECODE_TIMEOUT_MS } = {}) {
   let timer = null;
   try {
     if (workerFailure) throw workerFailure;
@@ -109,7 +112,7 @@ export const decode = async function (context, onFailure) {
     const timedOut = new Promise((_, reject) => {
       timer = setTimeout(
         () => reject(new DOMException('QR decode timed out', 'TimeoutError')),
-        DECODE_TIMEOUT_MS,
+        Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DECODE_TIMEOUT_MS,
       );
     });
     const result = await Promise.race([proxy.detectUrl(width, height, imageData), died, timedOut]);

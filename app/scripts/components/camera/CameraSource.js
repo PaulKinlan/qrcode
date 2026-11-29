@@ -191,6 +191,16 @@ export class CameraSource {
   }
 
   /**
+   * The live video track, for optional torch/zoom controls.
+   * @returns {MediaStreamTrack | null}
+   */
+  getVideoTrack() {
+    if (this.currentCamera === -1) return null;
+    const track = this.stream?.getVideoTracks?.()[0];
+    return track && track.readyState !== 'ended' ? track : null;
+  }
+
+  /**
    * Get video dimensions
    * @returns {Object} Width and height of video
    */

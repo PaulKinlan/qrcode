@@ -27,7 +27,8 @@ export class WebCamManager {
     this.cameraToggleInput.addEventListener('change', (e) => {
       const cameraIdx = e.target.checked ? 1 : 0;
       this.source.stop();
-      this.source.setCamera(cameraIdx);
+      this.onTrackChanged(null);
+      this.afterCameraStart(this.source.setCamera(cameraIdx));
     });
 
     // Stop camera when page becomes hidden, restart when visible
@@ -66,6 +67,7 @@ export class WebCamManager {
         this.cameraToggle.style.display = 'none';
       }
       this.camerasLoaded = true;
+      this.onCamerasChanged(cameras);
       // Enumeration can finish after the tab was hidden; start only while visible.
       if (document.visibilityState !== 'hidden') this.start();
     });
@@ -106,10 +108,44 @@ export class WebCamManager {
   }
 
   /**
+   * Switch to the other camera (the toolbar's "Switch camera" button). The flip checkbox stays the
+   * single source of truth for which camera is selected.
+   */
+  switchCamera() {
+    this.cameraToggleInput.checked = !this.cameraToggleInput.checked;
+    this.cameraToggleInput.dispatchEvent(new Event('change'));
+  }
+
+  /**
+   * Freeze or resume the preview. While paused the coordinator also stops decoding frames.
+   * @param {boolean} paused
+   */
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    if (this.paused) {
+      this.cameraVideo.pause?.();
+    } else {
+      this.cameraVideo.play?.()?.catch?.(() => {});
+    }
+  }
+
+  /**
+   * After any (re)start: keep a frozen preview frozen, and report the live track so the toolbar
+   * can offer the torch/zoom controls this camera supports.
+   * @param {Promise<void>} started
+   */
+  async afterCameraStart(started) {
+    await started;
+    if (this.paused) this.cameraVideo.pause?.();
+    this.onTrackChanged(this.source.getVideoTrack?.() ?? null);
+  }
+
+  /**
    * Stop the camera
    */
   stop() {
     this.source.stop();
+    this.onTrackChanged(null);
   }
 
   /**
@@ -120,7 +156,7 @@ export class WebCamManager {
     if (!this.initializationStarted) return this.initializeCamera();
     if (!this.camerasLoaded) return;
     const cameraIdx = this.cameraToggleInput.checked ? 1 : 0;
-    await this.source.setCamera(cameraIdx);
+    await this.afterCameraStart(this.source.setCamera(cameraIdx));
     // If the tab hid while getUserMedia was pending, release its result too.
     if (document.visibilityState === 'hidden') this.stop();
   }
@@ -129,4 +165,6 @@ export class WebCamManager {
   onDimensionsChanged() {}
   onframeready() {}
   onFailure() {}
+  onCamerasChanged() {}
+  onTrackChanged() {}
 }

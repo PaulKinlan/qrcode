@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Capture QR Code</title>
   <!-- 'wasm-unsafe-eval' is what lets THIS document compile the ZBar binary: without it every
        WebAssembly compile in a page is refused (CompileError), which is invisible today only
@@ -75,7 +75,10 @@
         <div class="CameraRealtime hidden">
           <video class="Camera-video" muted autoplay playsinline></video>
           <div class="Camera-instructions">Point at a QR code</div>
-          <div class="Camera-toggle wsk-button wsk-button--fab">
+          <!-- The flip checkbox stays the single source of truth for which camera is selected, but
+               the visible control is the toolbar's "Switch camera" button below; this FAB is kept
+               hidden so the two never compete for the bottom edge. -->
+          <div class="Camera-toggle wsk-button wsk-button--fab" hidden>
             <input type="checkbox" id="checkbox-1" class="Camera-toggle-input" aria-label="Flip camera" />
             <label for="checkbox-1">
               <img class="front" src="/images/ic_camera_front_24px.svg" alt="" width="24" height="24">
@@ -84,6 +87,42 @@
           </div>
         </div>
         <div class="Camera-overlay"></div>
+        <!-- Floating bottom toolbar (sits above the home indicator via env(safe-area-inset-bottom)).
+             Camera controls are revealed by script only when the device supports them: Switch
+             camera with 2+ cameras, Torch/Zoom when the live track reports those capabilities. -->
+        <div class="Toolbar" role="group" aria-label="Scanner controls">
+          <button type="button" class="Toolbar-button Toolbar-switch" aria-label="Switch camera" title="Switch camera" hidden>
+            <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M20 5h-3.2L15 3H9L7.2 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-5 11.5V14H9v2.5L5.5 13 9 9.5V12h6V9.5l3.5 3.5-3.5 3.5z"/></svg>
+          </button>
+          <button type="button" class="Toolbar-button Toolbar-torch" aria-label="Torch" title="Torch" aria-pressed="false" hidden>
+            <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+          </button>
+          <button type="button" class="Toolbar-button Toolbar-zoom" aria-label="Zoom" title="Zoom" aria-expanded="false" aria-controls="zoom-panel" hidden>
+            <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-4h-2v2H9v-2H7V9h2V7h1v2h2v1z"/></svg>
+          </button>
+          <button type="button" class="Toolbar-button Toolbar-pause" aria-label="Pause scanning" title="Pause scanning" aria-pressed="false" hidden>
+            <svg class="Toolbar-pauseIcon" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg class="Toolbar-resumeIcon" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button type="button" class="Toolbar-button Toolbar-image" aria-label="Scan image file" title="Scan image file (or drop / paste an image)">
+            <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </button>
+          <!-- Images are decoded on this device; nothing is uploaded. No capture attribute: this
+               is the file picker, the camera-fallback control below keeps the camera capture. -->
+          <input type="file" accept="image/*" id="image-file-input" class="Toolbar-imageInput" tabindex="-1" hidden>
+          <button type="button" class="Toolbar-button Toolbar-history" aria-label="Scan history" title="Scan history">
+            <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+          </button>
+          <div class="Toolbar-zoomPanel" id="zoom-panel" hidden>
+            <label for="zoom-range">Zoom</label>
+            <input type="range" id="zoom-range" class="Toolbar-zoomRange" min="1" max="2" step="0.1" value="1">
+            <output class="Toolbar-zoomValue" for="zoom-range">1×</output>
+          </div>
+        </div>
+        <div class="DropZone" hidden>
+          <p>Drop an image to scan it on this device</p>
+        </div>
+        <p id="image-status" class="Camera-imageStatus" role="status" aria-atomic="true" hidden></p>
         <p id="camera-error" role="alert" hidden>Scanning failed. Please try again.</p>
         <noscript><p>JavaScript is required to scan QR codes. Images are processed on your device.</p></noscript>
         <div id="camera-fallback" class="CameraFallback hidden">
@@ -101,6 +140,9 @@
         </div>
         <div class="wsk-card--lower QRCodeSuccessDialog-data">
         </div>
+        <!-- Smart result fields (Wi-Fi, contact, location...), built with createElement and
+             textContent only: scanned content never passes through an HTML parser. -->
+        <div class="QRCodeSuccessDialog-details" hidden></div>
         <div class="wsk-card--bottom">
           <div>
             <button class="wsk-button QRCodeSuccessDialog-ignore" autofocus>Ignore</button>
@@ -113,6 +155,29 @@
             <button class="wsk-button QRCodeSuccessDialog-share hidden">Share</button>
           </div>
           <p class="QRCodeSuccessDialog-status" role="status" aria-atomic="true"></p>
+        </div>
+      </dialog>
+      <!-- Scan history: opt-in and on-device only (IndexedDB). Nothing is saved until the box is
+           ticked, and unticking it deletes the saved scans. -->
+      <dialog id="history" closedby="any" class="wsk-card wsk-shadow--z3 ScanHistoryDialog" aria-labelledby="history-heading">
+        <div class="wsk-card--heading">
+          <span class="wsk-card--heading-text" id="history-heading">Scan history</span>
+        </div>
+        <div class="wsk-card--lower ScanHistory-body">
+          <p class="ScanHistory-toggleRow">
+            <input type="checkbox" id="history-enabled" class="ScanHistory-enabled">
+            <label for="history-enabled">Save scan history on this device</label>
+          </p>
+          <p class="ScanHistory-hint">Saved scans stay in this browser and are never uploaded. Turning this off deletes them.</p>
+          <p class="ScanHistory-empty"></p>
+          <ul class="ScanHistory-list" aria-label="Saved scans"></ul>
+        </div>
+        <div class="wsk-card--bottom">
+          <div>
+            <button class="wsk-button ScanHistory-close" autofocus>Close</button>
+            <button class="wsk-button ScanHistory-clear">Clear all</button>
+          </div>
+          <p class="ScanHistory-status" role="status" aria-atomic="true"></p>
         </div>
       </dialog>
       <!-- About Dialog: a native <dialog> opened with showModal() (beads qrcode-e4c,

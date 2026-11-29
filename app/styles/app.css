@@ -2,3 +2,5 @@
 @import 'camera.css';
 @import 'QRCodeAboutDialog.css';
 @import 'QRCodeSuccessDialog.css';
+@import 'Toolbar.css';
+@import 'ScanHistoryDialog.css';

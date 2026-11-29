@@ -1,0 +1,169 @@
+/* Floating bottom pill toolbar (ScannerToolbar.js). It always sits over live video or the dark
+   app background, so it pins its own dark scheme (component-level color-scheme) rather than
+   following the page: the range slider and focus rings are drawn for a dark surface. */
+.Camera .Toolbar {
+  position: fixed;
+  z-index: 110;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(33, 33, 33, 0.88);
+  color: var(--wsk-white);
+  color-scheme: dark;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .Camera .Toolbar {
+    background: rgba(33, 33, 33, 0.7);
+    backdrop-filter: blur(8px);
+  }
+}
+
+.Camera .Toolbar-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.Camera .Toolbar-button[hidden],
+.Camera .Toolbar-zoomPanel[hidden] {
+  display: none;
+}
+
+@media (hover: hover) {
+  .Camera .Toolbar-button:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.Camera .Toolbar-button:focus-visible,
+.Camera .Toolbar-zoomRange:focus-visible {
+  outline: 2px solid var(--wsk-white);
+  outline-offset: 2px;
+}
+
+/* Pressed toggles (Torch on, Pause engaged, Zoom panel open) invert to a white chip. */
+.Camera .Toolbar-button[aria-pressed="true"],
+.Camera .Toolbar-button[aria-expanded="true"] {
+  background: var(--wsk-white);
+  color: var(--wsk-grey-900);
+}
+
+.Camera .Toolbar-pause .Toolbar-resumeIcon,
+.Camera .Toolbar-pause[aria-pressed="true"] .Toolbar-pauseIcon {
+  display: none;
+}
+
+.Camera .Toolbar-pause[aria-pressed="true"] .Toolbar-resumeIcon {
+  display: block;
+}
+
+.Camera .Toolbar-zoomPanel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(33, 33, 33, 0.88);
+  font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.Camera .Toolbar-zoomRange {
+  width: min(50vw, 220px);
+  accent-color: #4fc3f7;
+}
+
+.Camera .Toolbar-zoomValue {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the camera hint and the alerts clear of the toolbar (and of the home indicator). */
+.Camera .CameraRealtime .Camera-instructions {
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+.Camera #camera-error,
+.Camera .Camera-imageStatus {
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+}
+
+.Camera .Camera-imageStatus {
+  position: fixed;
+  left: 0;
+  z-index: 100;
+  max-width: calc(100vw - 2em - 24px);
+  margin: 1em;
+  padding: 12px;
+  background: #323232;
+  color: var(--wsk-white);
+  font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+}
+
+.Camera .Camera-imageStatus[hidden] {
+  display: none;
+}
+
+/* The flip FAB is superseded by the toolbar's Switch camera button. */
+.Camera .CameraRealtime .Camera-toggle[hidden] {
+  display: none;
+}
+
+/* Drag-and-drop target: covers the page while an image is dragged over it. pointer-events:none
+   lets the drag events keep reaching the document listeners instead of flickering on the overlay. */
+.Camera .DropZone {
+  position: fixed;
+  inset: 12px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed var(--wsk-white);
+  border-radius: 16px;
+  background: rgba(13, 71, 161, 0.75);
+  color: var(--wsk-white);
+  font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+  font-size: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.Camera .DropZone[hidden] {
+  display: none;
+}
+
+.Camera .DropZone p {
+  margin: 0;
+  padding: 1em;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .Camera .Toolbar-button {
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}

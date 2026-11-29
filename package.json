@@ -17,8 +17,8 @@
     "test:unit": "node --test 'test/unit/**/*.test.mjs'"
   },
   "devDependencies": {
-    "terser": "^5.51.2",
-    "vite": "^6.4.5"
+    "terser": "^5.51.4",
+    "vite": "^8.4.0"
   },
   "dependencies": {
     "@undecaf/zbar-wasm": "0.11.0",

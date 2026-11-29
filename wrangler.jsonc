@@ -1,0 +1,22 @@
+{
+  // Cloudflare Workers Static Assets deployment for qrsnapper.com.
+  // `npm run build` writes dist/ (including dist/_headers, which Workers Static Assets honours for
+  // the framing / referrer / nosniff / HSTS / worker-CSP policies). There is no Worker script: every
+  // request is served straight from the asset store.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "qrsnapper",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  }
+}

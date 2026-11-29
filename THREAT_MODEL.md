@@ -20,13 +20,17 @@ A static-hosted PWA with no server component of its own.
 - **Build**: Vite (`vite.config.js`) bundles `app/index.html` and `app/scripts/*` into `dist/`,
   copies the public files (`app/_headers` included), and walks `dist/` to write
   `/sw-manifest.json` (the precache list, versioned from `package.json`).
-- **Decode path**: camera frames (`CameraSource` / `WebCamManager`) or an uploaded image
-  (`CameraFallbackManager`) -> canvas -> the `qrclient.js` module worker (Comlink) ->
-  `native-detector.js` (BarcodeDetector) or `worker-detector.js` + `@undecaf/zbar-wasm`.
-  QR symbols only; frames are processed on the device.
-- **Result path**: `qrclient.decode` -> `normalizeUrl` -> `isSafeUrl` -> the `QRCodeManager`
-  dialog -> **Open** / **Share** / **Copy** / **Return** (x-callback), each gated again by
-  `isTransportSafeUrl`.
+- **Decode path**: camera frames (`CameraSource` / `WebCamManager`), an uploaded image
+  (`CameraFallbackManager`), or a still image from the "Scan image file" button, drag-and-drop or
+  clipboard paste (`utils/image-input.js`) -> canvas -> the `qrclient.js` module worker (Comlink)
+  -> `native-detector.js` (BarcodeDetector) or `worker-detector.js` + `@undecaf/zbar-wasm`.
+  QR symbols only; frames and images are processed on the device and never uploaded.
+- **Result path**: `qrclient.decode` -> `parseQrPayload` (structured Wi-Fi / vCard / MECARD /
+  `geo:` recognition, otherwise `normalizeUrl`) -> the `QRCodeManager` dialog and its smart-card
+  fields -> **Open** / **Share** / **Copy** / per-field copy / **Return** (x-callback), each gated
+  again at click time (`isTransportSafeUrl`, or `isCopyableText` for field text).
+- **Scan history** (opt-in): `utils/scan-history.js` stores decoded payload text in IndexedDB on
+  the device only after the user ticks "Save scan history on this device".
 - **Offline path**: `app/sw.js` installs a versioned precache (`qr-precache-<version>`), serves
   same-origin GETs cache-first, and exposes a two-step kill switch that unregisters the worker and
   deletes only `qr-precache-*` caches.
@@ -47,7 +51,8 @@ Boundaries crossed:
 | Boundary | Where it is crossed |
 | --- | --- |
 | Scanned payload: code or image bytes -> string | decoder worker -> `qrclient.decode` -> `normalizeUrl` |
-| Decoded string -> browser sinks | `QRCodeManager` (navigation, share sheet, clipboard), `QRCodeCallbackController` (x-callback navigation) |
+| Decoded string -> browser sinks | `QRCodeManager` (navigation, share sheet, clipboard, per-field copy), `ScanHistoryManager` (clipboard), `QRCodeCallbackController` (x-callback navigation) |
+| Decoded string -> on-device storage | `ScanHistory` (IndexedDB, opt-in only) |
 | Camera frames -> canvas -> worker | `CameraManager` draw loop, `qrclient` worker boundary |
 | Inbound URL query -> UI and service worker | `x-callback-url`, `kill-sw`, `confirm`, `consent` |
 | Network <-> CacheStorage inside the SW | precache manifest fetch, cache-first fetch fallback |
@@ -80,7 +85,7 @@ Audits should not flag the following; they are developer-authored and reviewed a
    and `kill-sw` / `confirm` / `consent` on the destructive route.
 3. **Network responses consumed by the worker**: the precache manifest fetch, and the cache-miss
    `fetch(e.request)` fallback.
-4. **Uploaded image bytes**: MIME type and size are client-controlled.
+4. **Uploaded, dropped or pasted image bytes**: MIME type and size are client-controlled.
 5. **Third-party code**: `@undecaf/zbar-wasm` 0.11.0 (WASM) and `comlink` 4.4.2, both exactly
    pinned and lockfile-verified, plus caret-ranged build tooling (`vite`, `terser`).
 6. **Deployed HTTP response headers**: the framing, referrer, `nosniff`, HSTS and worker CSP
@@ -111,9 +116,14 @@ any new code, not a settled issue:
 
 Numbered for citation. Invariants 6 and 12 are the ones the code and tests cite explicitly.
 
-1. Every decoded payload is normalised once (`normalizeUrl`) before it is displayed, and every sink
-   re-gates at click time. Open, Share and Copy require `isTransportSafeUrl` - the `isSafeUrl`
-   protocol allowlist, plus no cleartext `http:` off loopback. Return requires its *destination* to
+1. Every decoded payload is classified once (`parseQrPayload`, which runs everything that is not a
+   recognised `WIFI:` / vCard / MECARD / `geo:` record through `normalizeUrl`) before it is
+   displayed, and every sink re-gates at click time. Open, Share and Copy require
+   `isTransportSafeUrl` - the `isSafeUrl` protocol allowlist, plus no cleartext `http:` off
+   loopback. Structured results with no URL (Wi-Fi, contact, plain text) hide those three buttons;
+   their per-field copy requires `isCopyableText`, which refuses text that is itself a
+   `javascript:`/`vbscript:`/`data:`/`file:`/`blob:` URL or an off-device `http:` URL. A `geo:`
+   result's Open target is an `https:` map link built from the validated numeric coordinates only. Return requires its *destination* to
    pass `isWebCallback` (`https:`, or `http:` on loopback) and appends the payload to that validated
    destination instead of navigating to the payload itself.
 2. The x-callback destination must be `https:` or `http:` loopback, is revalidated at click time,
@@ -139,7 +149,8 @@ Numbered for citation. Invariants 6 and 12 are the ones the code and tests cite 
    `/sw.js` policy, where nothing compiles (§7).
 10. Decode is time-bounded (`DECODE_TIMEOUT_MS`); a wedged worker is terminated and replaced after
     `MAX_CONSECUTIVE_DECODE_TIMEOUTS`, and failures surface in the UI.
-11. Uploads enforce an `image/*` MIME type and a 10 MiB cap before the image is decoded, then a
+11. Uploads (camera-fallback picker, "Scan image file", drag-and-drop and paste alike) enforce an
+    `image/*` MIME type and a 10 MiB cap before the image is decoded, then a
     pixel cap of 40 megapixels (40,000,000 natural pixels) on the image's `load` event, before any
     canvas work or decoder hand-off. The pixel cap runs after the browser has already decoded and
     allocated the file's natural dimensions, so it bounds what reaches the canvas and ZBar rather
@@ -151,6 +162,10 @@ Numbered for citation. Invariants 6 and 12 are the ones the code and tests cite 
     config file.
 13. `Referrer-Policy: same-origin` keeps the app URL - which can carry an x-callback destination or
     a consent token - out of cross-origin referrers.
+14. Scan history is opt-in and on-device: no IndexedDB database is opened or created until the user
+    ticks "Save scan history on this device", unticking deletes the database, entries hold decoded
+    text only (never images or frames), and saved entries are rendered with `textContent` and
+    re-opened through the same gated result dialog. History Copy applies the result dialog's gate.
 
 ## 7. Accepted risks and exclusions
 
@@ -179,5 +194,8 @@ Do not "fix" these without changing this section first:
   10 MiB file cap is the accepted control.
 - **The expired 2018 `<meta http-equiv="origin-trial">` tag** in `app/index.html` is inert, not a
   policy bypass.
+- **Opted-in scan history is readable by anyone with access to this browser profile.** It can hold
+  Wi-Fi passwords and contact details from scanned codes; it is never synced or uploaded, and the
+  toggle, per-entry Delete and Clear all are the controls.
 - **ZBar WASM is LGPL-2.1-or-later**, shipped as a separately replaceable binary with its licence;
   upstream source is referenced in README.

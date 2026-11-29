@@ -1,6 +1,8 @@
 import { decode } from '../../qrclient.js';
 import { QRCodeCallbackController } from './QRCodeCallbackController.js';
-import { isCleartextOffDevice, isSafeUrl, isTransportSafeUrl, normalizeUrl } from '../../utils/url-utils.js';
+import { isCleartextOffDevice, isSafeUrl, isTransportSafeUrl } from '../../utils/url-utils.js';
+import { isCopyableText, parseQrPayload, resultFromUrl } from '../../utils/qr-payload.js';
+import { renderResultCard } from './QRResultCard.js';
 
 const EXTERNAL_APPS = {
   'mailto:': 'email app',
@@ -22,9 +24,13 @@ export class QRCodeManager {
     this.qrcodeCopy = this.root.querySelector('.QRCodeSuccessDialog-copy');
     this.qrcodeCallback = this.root.querySelector('.QRCodeSuccessDialog-callback');
     this.qrcodeStatus = this.root.querySelector('.QRCodeSuccessDialog-status');
+    // Optional smart-card body (structured Wi-Fi/contact/location fields); older markup and the
+    // unit-test harnesses may not have it.
+    this.qrcodeFields = this.root.querySelector('.QRCodeSuccessDialog-details') ?? null;
     
     this.callbackController = new QRCodeCallbackController(this.qrcodeCallback);
     this.currentUrl = undefined;
+    this.currentResult = undefined;
 
     this.setupUI();
     this.setupEventListeners();
@@ -52,8 +58,12 @@ export class QRCodeManager {
   setupEventListeners() {
     // Escape, back and light-dismiss bypass closeDialog().
     this.root.addEventListener('close', () => {
+      // The close event is dispatched asynchronously. A fast still-image scan (paste/drop right
+      // after Ignore) can re-open the dialog before it arrives; do not wipe the new result.
+      if (this.root.open) return;
       this.qrcodeData.innerText = '';
       if (this.qrcodeStatus) this.qrcodeStatus.textContent = '';
+      this.clearFields();
     });
 
     // Ignore button - close dialog
@@ -150,7 +160,7 @@ export class QRCodeManager {
    * @param {CanvasRenderingContext2D} context - Canvas context with QR code image
    * @param {(error: Error) => void} [onFailure] - Called when the decoder itself fails
    *   (worker failure or unreadable frame); not called for an ordinary miss.
-   * @returns {URL|undefined} Normalized URL if found
+   * @returns {object|undefined} Parsed payload (see parseQrPayload) if a QR code was found
    */
   async detectQRCode(context, onFailure) {
     const result = await decode(context, onFailure);
@@ -164,33 +174,102 @@ export class QRCodeManager {
     // document and cover, decode -> normalizeUrl -> isSafeUrl, is now the shipped one. This used
     // to re-implement normalizeUrl() inline with new URL()/try/catch, so the tested path and the
     // running path could drift apart.
-    const normalizedUrl = normalizeUrl(result);
-    if (normalizedUrl === undefined) {
-      // Invalid URL: the parser rejected the payload
-      return undefined;
-    }
-
-    this.currentUrl = normalizedUrl;
-    return normalizedUrl;
+    // parseQrPayload() still runs the payload through normalizeUrl() for everything that is not
+    // a recognised structured format, so URL payloads keep exactly that path; input the URL parser
+    // rejects is now shown as plain text instead of being dropped.
+    return this.acceptPayload(result);
   }
 
   /**
-   * Show the QR code dialog with detected URL
-   * @param {URL} normalizedUrl - The detected and normalized URL
+   * Classify a decoded payload (camera frame, image file, paste, history) and make it current.
+   * @param {string} payload
+   * @returns {ReturnType<typeof parseQrPayload>} the parsed result, or undefined if empty
    */
-  showDialog(normalizedUrl) {
-    this.qrcodeData.innerText = normalizedUrl;
+  acceptPayload(payload) {
+    const parsed = parseQrPayload(payload);
+    if (parsed === undefined) return undefined;
+    this.currentUrl = parsed.url;
+    return parsed;
+  }
+
+  /**
+   * Show the QR code dialog for a parsed result (or, as before, a normalised URL).
+   * @param {URL | ReturnType<typeof parseQrPayload>} detected
+   */
+  showDialog(detected) {
+    const result = detected instanceof URL ? resultFromUrl(detected) : detected;
+    if (!result) return;
+    this.currentResult = result;
+    this.currentUrl = result.url;
+    const url = result.url;
+
+    // innerText of plain text: the payload is never parsed as markup.
+    this.qrcodeData.innerText = result.display;
+    // Structured results show a one-line summary above their fields instead of the tall raw box.
+    this.qrcodeData.classList?.toggle('is-summary', result.fields.length > 0);
     if (this.qrcodeStatus) this.qrcodeStatus.textContent = '';
     const heading = this.root.querySelector('.wsk-card--heading-text');
     if (heading) {
-      const isAllowedExternalApp = !isWebProtocol(normalizedUrl.protocol) && isSafeUrl(normalizedUrl);
-      const externalApp = EXTERNAL_APPS[normalizedUrl.protocol] || 'external app';
-      heading.textContent = isAllowedExternalApp
-        ? `QR Code found · ${normalizedUrl.protocol} opens ${externalApp}`
-        : 'QR Code found';
+      const isAllowedExternalApp = url !== undefined && !isWebProtocol(url.protocol) && isSafeUrl(url);
+      const externalApp = url ? EXTERNAL_APPS[url.protocol] || 'external app' : '';
+      if (isAllowedExternalApp) {
+        heading.textContent = `QR Code found · ${url.protocol} opens ${externalApp}`;
+      } else if (result.kind !== 'url') {
+        heading.textContent = `QR Code found · ${result.title}`;
+      } else {
+        heading.textContent = 'QR Code found';
+      }
     }
-    this.callbackController.setQrCode(normalizedUrl);
+
+    // Open/Share/Copy act on the result's URL; results without one (Wi-Fi, contact, text) offer
+    // per-field copy instead. The click handlers re-gate regardless of what is visible.
+    if (this.qrcodeNavigate) {
+      this.qrcodeNavigate.hidden = url === undefined;
+      this.qrcodeNavigate.textContent = result.kind === 'geo' ? 'Open map' : 'Open';
+    }
+    if (this.qrcodeShare) this.qrcodeShare.hidden = url === undefined;
+    if (this.qrcodeCopy) this.qrcodeCopy.hidden = url === undefined;
+
+    if (this.qrcodeFields) {
+      renderResultCard(this.qrcodeFields, result, { onCopy: (value, label) => this.copyField(value, label) });
+    }
+
+    // x-callback consumers keep receiving the URL for URL results (http(s), mailto, tel, sms);
+    // structured and text results send their original text (still behind the Return confirmation).
+    this.callbackController.setQrCode(url && result.kind !== 'geo' ? url : result.raw);
     if (!this.root.open) this.root.showModal();
+  }
+
+  /**
+   * Copy one structured field (Wi-Fi password, phone number, plain text...). Text that is itself a
+   * refused URL never reaches the clipboard, matching the Copy button's gate.
+   * @param {string} value
+   * @param {string} label
+   */
+  async copyField(value, label) {
+    if (!isCopyableText(value)) {
+      if (this.qrcodeStatus) this.qrcodeStatus.textContent = `${label} not copied: this content type is blocked.`;
+      return false;
+    }
+    if (!navigator.clipboard?.writeText) {
+      if (this.qrcodeStatus) this.qrcodeStatus.textContent = 'Copying is not available in this browser.';
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      if (this.qrcodeStatus) this.qrcodeStatus.textContent = `${label} copied.`;
+      return true;
+    } catch (err) {
+      console.error('Copy failed:', err);
+      if (this.qrcodeStatus) this.qrcodeStatus.textContent = `${label} could not be copied.`;
+      return false;
+    }
+  }
+
+  clearFields() {
+    if (!this.qrcodeFields) return;
+    this.qrcodeFields.replaceChildren();
+    this.qrcodeFields.hidden = true;
   }
 
   /**
@@ -200,5 +279,6 @@ export class QRCodeManager {
     if (this.root.open) this.root.close();
     this.qrcodeData.innerText = '';
     if (this.qrcodeStatus) this.qrcodeStatus.textContent = '';
+    this.clearFields();
   }
 }

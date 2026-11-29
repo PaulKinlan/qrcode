@@ -372,6 +372,8 @@ test(
           '--no-default-browser-check',
           '--disable-gpu',
           '--disable-dev-shm-usage',
+          // Never let a headless run play sound on the host (fleet rule for every Chromium launch).
+          '--mute-audio',
           // Force the WASM branch even on platforms where native QR detection is available.
           '--disable-blink-features=BarcodeDetector',
           'about:blank',

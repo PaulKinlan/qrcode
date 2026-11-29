@@ -10,12 +10,30 @@ QR Snapper offers a seamless QR code scanning experience directly in your browse
 
 * **Real-time QR Code Scanning:** Instantly decode QR codes using your device's camera.
 * **Cross-Platform Compatibility:** Tested and optimized for major browsers (Chrome, Firefox, Safari) and mobile devices.
+* **Scan an image file, drop it, or paste it:** use the **Scan image file** toolbar button, drag an
+  image anywhere onto the page, or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd> with an image on
+  the clipboard. Images are decoded on your device by the same BarcodeDetector + ZBar WASM worker as
+  the camera, with the same limits (`image/*`, 10 MiB, 40 megapixels); nothing is uploaded.
+* **Smart result cards:** Wi-Fi (`WIFI:`) codes show the network, security and a copyable password;
+  contacts (vCard / MECARD) show name, organisation, phones and emails; `geo:` codes show the
+  coordinates and an **Open map** link; `mailto:`, `tel:` and `sms:` show the recipient, number and
+  message; anything else shows as plain text with **Copy text**. Every value is rendered as text
+  (no HTML), and each field has its own Copy button.
+* **Mobile camera controls:** a floating bottom toolbar (clear of the home indicator) with
+  **Switch camera** (when there is more than one), **Torch** and **Zoom** (only when the camera
+  supports them), **Pause/Resume** (freezes the frame and stops scanning), **Scan image file** and
+  **Scan history**.
+* **Opt-in scan history:** tick **Save scan history on this device** in the history panel to keep
+  recent scans (newest 50) in this browser's IndexedDB. Each entry has Copy, Show and Delete, plus
+  Clear all. Nothing is stored until you opt in, and unticking the box deletes the saved scans.
 * **x-callback-url support:** Allows other applications to receive decoded QR code data after you confirm the callback destination and scanned content. Callback destinations must be HTTPS, or plain HTTP when the target is on this machine (see below).
 
 The **Open**, **Share** and **Copy** buttons refuse scanned plain-HTTP URLs pointing off this device,
 so the app does not hand an unencrypted destination to another browser or app (or the clipboard for
 later pasting). HTTPS and HTTP loopback destinations such as `localhost`, `127.0.0.1` and `[::1]`
-remain available. The result dialog stays open and explains the refusal.
+remain available. The result dialog stays open and explains the refusal. The same rule applies to
+per-field Copy on smart cards and to Copy in scan history: text that is itself an off-device
+plain-HTTP URL (or a `javascript:`/`data:`/`file:` URL) is never copied.
 
 ### x-callback-url
 
@@ -113,12 +131,19 @@ The application is now organized into focused, maintainable modules:
     * **`camera/CameraSource.js`** - Low-level camera API interface (modernized, no deprecated prefixes)
     * **`camera/WebCamManager.js`** - Real-time webcam handling with camera switching
     * **`camera/CameraFallbackManager.js`** - Image upload fallback when camera unavailable
+    * **`ScannerToolbar.js`** - Floating bottom toolbar (switch camera, torch, zoom, pause, image file, history)
+    * **`camera/track-controls.js`** - Torch/zoom capability detection and `applyConstraints` helpers
     * **`dialogs/QRCodeManager.js`** - Result dialog with share/copy/navigate actions
+    * **`dialogs/QRResultCard.js`** - Smart result card fields (DOM APIs + `textContent` only)
+    * **`dialogs/ScanHistoryManager.js`** - Opt-in scan history dialog
     * **`dialogs/QRCodeCallbackController.js`** - x-callback-url integration
     * **`dialogs/QRCodeHelpManager.js`** - About/help dialog
     
 * **`app/scripts/utils/`:**
     * **`url-utils.js`** - URL normalization and security validation
+    * **`qr-payload.js`** - Smart payload parsing (Wi-Fi, vCard/MECARD, `geo:`, `mailto:`/`tel:`/`sms:`, URLs, text)
+    * **`image-input.js`** - On-device still-image decode for the file button, drag-and-drop and paste
+    * **`scan-history.js`** - Opt-in IndexedDB scan history (off by default, deleted when turned off)
     
 * **`app/scripts/qrclient.js`:**
     * Web Worker interface for QR code detection
@@ -136,7 +161,10 @@ The application uses modern browser APIs:
 * **getUserMedia** - No deprecated webkit/moz/ms prefixes
 * **BarcodeDetector API** - Native QR detection when available
 * **Web Share API** - Share detected URLs
-* **Clipboard API** - Copy URLs to clipboard
+* **Clipboard API** - Copy URLs and smart-card fields to the clipboard; read pasted images from `paste` events
+* **Drag and drop** - Drop an image file anywhere on the page to scan it
+* **MediaStreamTrack capabilities** - Torch and zoom via `getCapabilities()` / `applyConstraints()`
+* **IndexedDB** - Opt-in, on-device scan history
 * **Service Workers** - Offline support and caching
 
 ### Offline mode and the kill switch
@@ -245,6 +273,20 @@ or reverse proxy that does not read `_headers`, add these two blocks yourself - 
 the worker contexts run unpoliced (bead qrcode-7du). `vite dev`/`preview` cannot scope headers
 per path, so workers are unpoliced in local development; this is a recorded residual, not a
 gap to fill by widening the document policy.
+
+### Deploying to Cloudflare Workers (Static Assets)
+
+`wrangler.jsonc` serves the built `dist/` directory as Workers Static Assets (no Worker script), with
+Workers Logs and Traces enabled. Workers Static Assets reads `dist/_headers`, so the framing,
+referrer, `nosniff`, HSTS and worker-CSP policies in `app/_headers` apply unchanged.
+
+```bash
+npm run deploy:dry-run   # build + `wrangler deploy --dry-run` (no upload)
+npm run deploy           # build + `wrangler deploy`
+```
+
+After deploying, run `DEPLOYED_ORIGIN=https://<your-worker-or-domain> npm run smoke:deployed` to
+prove the headers are actually served (see "Framing" above).
 
 ### Threat model
 

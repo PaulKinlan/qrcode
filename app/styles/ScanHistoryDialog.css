@@ -1,0 +1,125 @@
+/* Scan history dialog: positioned like the result and About cards. */
+.ScanHistoryDialog {
+  height: auto !important;
+  bottom: auto;
+  position: absolute !important;
+  margin: auto auto;
+  width: 80%;
+  max-width: 560px;
+  z-index: 100 !important;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: none;
+  padding: 0;
+}
+
+.ScanHistoryDialog::backdrop {
+  background: rgba(33, 33, 33, 0.5);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.ScanHistoryDialog:modal {
+  overscroll-behavior: contain;
+}
+
+.ScanHistoryDialog .ScanHistory-body {
+  height: auto;
+  max-height: calc(100vh - 220px);
+  max-height: calc(100dvh - 220px);
+  overflow-y: auto;
+  padding: 0 16px;
+  color: var(--wsk-grey-900);
+}
+
+.ScanHistoryDialog .ScanHistory-toggleRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ScanHistoryDialog .ScanHistory-enabled {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--wsk-indigo-900);
+}
+
+.ScanHistoryDialog .ScanHistory-hint,
+.ScanHistoryDialog .ScanHistory-empty {
+  margin: 0 0 12px;
+  color: var(--wsk-grey-800);
+  font-size: 13px;
+}
+
+.ScanHistoryDialog .ScanHistory-empty[hidden] {
+  display: none;
+}
+
+.ScanHistoryDialog .ScanHistory-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ScanHistoryDialog .ScanHistory-item {
+  padding: 8px 0;
+  border-top: 1px solid #e0e0e0;
+}
+
+.ScanHistoryDialog .ScanHistory-meta {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  color: var(--wsk-grey-800);
+  font-size: 12px;
+}
+
+.ScanHistoryDialog .ScanHistory-kind {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ScanHistoryDialog .ScanHistory-preview {
+  margin: 4px 0;
+  color: var(--wsk-grey-900);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ScanHistoryDialog .ScanHistory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ScanHistoryDialog .ScanHistory-actions .wsk-button {
+  color: var(--wsk-indigo-900);
+}
+
+.ScanHistoryDialog .wsk-card--bottom {
+  height: auto;
+  min-height: 50px;
+}
+
+.ScanHistoryDialog .wsk-card--bottom > div {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ScanHistoryDialog .wsk-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ScanHistoryDialog .ScanHistory-status {
+  margin: 0;
+  padding: 0 16px 8px;
+  overflow-wrap: anywhere;
+}

@@ -276,7 +276,9 @@ gap to fill by widening the document policy.
 
 ### Deploying to Cloudflare Workers (Static Assets)
 
-`wrangler.jsonc` serves the built `dist/` directory as Workers Static Assets (no Worker script), with
+The existing Vercel GitHub integration (preview deployments on pull requests) is unchanged. As an
+additional target, `wrangler.jsonc` serves the built `dist/` directory as Workers Static Assets (no
+Worker script), with
 Workers Logs and Traces enabled. Workers Static Assets reads `dist/_headers`, so the framing,
 referrer, `nosniff`, HSTS and worker-CSP policies in `app/_headers` apply unchanged.
 
